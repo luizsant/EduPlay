@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>EduPlay — Protótipo navegável</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    html, body, #root { height: 100%; margin: 0; padding: 0; background: #0B1120; }
+    body { font-family: 'Inter', -apple-system, system-ui, sans-serif; overflow: hidden; }
+    #screen-host { width: 100vw; height: 100vh; overflow: hidden; }
+
+    /* Floating control bar */
+    .pt-bar {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      z-index: 1000; display: flex; align-items: center; gap: 4px;
+      padding: 6px; border-radius: 14px;
+      background: rgba(15,23,42,0.85); backdrop-filter: blur(20px);
+      border: 1px solid rgba(255,255,255,0.08);
+      box-shadow: 0 20px 50px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.04);
+      font-family: 'Inter', sans-serif; color: #F8FAFC;
+    }
+    .pt-bar button {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 14px; border-radius: 9px; border: none; background: transparent;
+      color: rgba(248,250,252,0.7); font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: background .12s, color .12s;
+      font-family: inherit; white-space: nowrap;
+    }
+    .pt-bar button:hover { color: #F8FAFC; background: rgba(255,255,255,0.06); }
+    .pt-bar button.active {
+      background: linear-gradient(135deg, rgba(59,130,246,0.25), rgba(124,58,237,0.18));
+      color: #F8FAFC; box-shadow: inset 0 0 0 1px rgba(59,130,246,0.4);
+    }
+    .pt-divider { width: 1px; height: 22px; background: rgba(255,255,255,0.08); margin: 0 3px; }
+    .pt-bar .pt-icon { width: 32px; height: 32px; padding: 0; justify-content: center; }
+    .pt-num {
+      font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 500;
+      color: rgba(248,250,252,0.4); padding: 2px 5px; border-radius: 4px;
+      background: rgba(255,255,255,0.04);
+    }
+    .pt-bar button.active .pt-num { color: #93C5FD; background: rgba(59,130,246,0.2); }
+
+    /* Hotspot pulse */
+    .pt-hotspots-on [data-goto] {
+      position: relative;
+      box-shadow: 0 0 0 2px rgba(59,130,246,0.6), 0 0 20px rgba(59,130,246,0.4) !important;
+      animation: ptPulse 1.5s ease-in-out infinite;
+      cursor: pointer !important;
+    }
+    @keyframes ptPulse {
+      0%, 100% { box-shadow: 0 0 0 2px rgba(59,130,246,0.6), 0 0 20px rgba(59,130,246,0.3); }
+      50% { box-shadow: 0 0 0 3px rgba(124,58,237,0.8), 0 0 28px rgba(124,58,237,0.5); }
+    }
+
+    /* Click ripple */
+    .pt-ripple {
+      position: fixed; pointer-events: none; z-index: 9999;
+      width: 8px; height: 8px; border-radius: 50%;
+      background: rgba(59,130,246,0.8);
+      transform: translate(-50%, -50%); opacity: 1;
+      animation: ptRipple .6s ease-out forwards;
+    }
+    @keyframes ptRipple {
+      0% { width: 8px; height: 8px; opacity: 1; }
+      100% { width: 120px; height: 120px; opacity: 0; }
+    }
+
+    /* Screen transitions */
+    @keyframes ptEnter {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .pt-screen { animation: ptEnter .25s ease-out; height: 100vh; width: 100vw; overflow: hidden; }
+
+    /* Cursor hint when hovering a hotspot */
+    [data-goto]:hover { cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+  <script type="text/babel" src="screens/components.jsx"></script>
+  <script type="text/babel" src="screens/landing.jsx"></script>
+  <script type="text/babel" src="screens/dashboard.jsx"></script>
+  <script type="text/babel" src="screens/player.jsx"></script>
+  <script type="text/babel" src="screens/achievements.jsx"></script>
+  <script type="text/babel" src="screens/ranking.jsx"></script>
+
+  <script type="text/babel" data-presets="react">
+    const { useState, useEffect, useRef } = React;
+
+    const SCREENS = [
+      { id: 'landing',      label: 'Landing',     n: '01', Comp: LandingPage,        screenLabel: '01 Landing' },
+      { id: 'dashboard',    label: 'Dashboard',   n: '02', Comp: Dashboard,          screenLabel: '02 Dashboard' },
+      { id: 'player',       label: 'Player',      n: '03', Comp: PlayerScreen,       screenLabel: '03 Player' },
+      { id: 'achievements', label: 'Conquistas',  n: '04', Comp: AchievementsScreen, screenLabel: '04 Conquistas' },
+      { id: 'ranking',      label: 'Ranking',     n: '05', Comp: RankingScreen,      screenLabel: '05 Ranking' },
+    ];
+
+    function getInitial() {
+      const id = (location.hash || '').replace('#/', '').replace('#','');
+      return SCREENS.find(s => s.id === id) ? id : 'landing';
+    }
+
+    const App = () => {
+      const [current, setCurrent] = useState(getInitial());
+      const [history, setHistory] = useState([]);
+      const [hotspots, setHotspots] = useState(false);
+      const hostRef = useRef(null);
+
+      const navigate = (id) => {
+        if (!id || id === current) return;
+        if (!SCREENS.find(s => s.id === id)) return;
+        setHistory((h) => [...h, current]);
+        setCurrent(id);
+        location.hash = '#/' + id;
+      };
+
+      const goBack = () => {
+        setHistory((h) => {
+          if (!h.length) return h;
+          const prev = h[h.length - 1];
+          setCurrent(prev);
+          location.hash = '#/' + prev;
+          return h.slice(0, -1);
+        });
+      };
+
+      // Hash listener
+      useEffect(() => {
+        const onHash = () => {
+          const id = (location.hash || '').replace('#/', '').replace('#','');
+          if (SCREENS.find(s => s.id === id) && id !== current) setCurrent(id);
+        };
+        window.addEventListener('hashchange', onHash);
+        return () => window.removeEventListener('hashchange', onHash);
+      }, [current]);
+
+      // Click delegation: find nearest [data-goto] and navigate
+      useEffect(() => {
+        const host = hostRef.current;
+        if (!host) return;
+        const onClick = (e) => {
+          const t = e.target.closest('[data-goto]');
+          if (!t || !host.contains(t)) return;
+          const id = t.getAttribute('data-goto');
+          if (!id) return;
+          e.preventDefault(); e.stopPropagation();
+
+          // ripple
+          const r = document.createElement('div');
+          r.className = 'pt-ripple';
+          r.style.left = e.clientX + 'px';
+          r.style.top = e.clientY + 'px';
+          document.body.appendChild(r);
+          setTimeout(() => r.remove(), 600);
+
+          navigate(id);
+        };
+        host.addEventListener('click', onClick, true);
+        return () => host.removeEventListener('click', onClick, true);
+      }, [current]);
+
+      // Keyboard: H to flash hotspots, ← to go back, 1-5 to jump
+      useEffect(() => {
+        const onKey = (e) => {
+          if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+          if (e.key === 'h' || e.key === 'H') setHotspots((v) => !v);
+          if (e.key === 'Escape') goBack();
+          const num = parseInt(e.key, 10);
+          if (num >= 1 && num <= SCREENS.length) navigate(SCREENS[num - 1].id);
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+      }, [history, current]);
+
+      const screen = SCREENS.find(s => s.id === current);
+      const Comp = screen.Comp;
+
+      return (
+        <>
+          <div
+            id="screen-host"
+            ref={hostRef}
+            className={hotspots ? 'pt-hotspots-on' : ''}
+            data-screen-label={screen.screenLabel}
+          >
+            <div className="pt-screen" key={current}>
+              <Comp />
+            </div>
+          </div>
+
+          {/* Control bar */}
+          <div className="pt-bar">
+            <button className="pt-icon" onClick={goBack} disabled={!history.length}
+              title="Voltar (Esc)" style={{ opacity: history.length ? 1 : 0.35 }}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M15 6l-6 6 6 6"/>
+              </svg>
+            </button>
+
+            <div className="pt-divider"></div>
+
+            {SCREENS.map((s) => (
+              <button key={s.id} className={s.id === current ? 'active' : ''} onClick={() => navigate(s.id)}>
+                <span className="pt-num">{s.n}</span>
+                {s.label}
+              </button>
+            ))}
+
+            <div className="pt-divider"></div>
+
+            <button className={hotspots ? 'active' : ''} onClick={() => setHotspots(v => !v)} title="Realçar áreas clicáveis (H)">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="9"/>
+              </svg>
+              Hotspots
+            </button>
+
+            <a href="EduPlay.html" style={{ textDecoration: 'none' }}>
+              <button title="Abrir canvas de design">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
+                  <rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
+                </svg>
+                Canvas
+              </button>
+            </a>
+          </div>
+        </>
+      );
+    };
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
